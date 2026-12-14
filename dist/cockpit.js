@@ -238,5 +238,5 @@ export function makeCockpit(camera) {
     metal.emissive.setRGB(.002+flash*.026,.004+flash*.098,.007+flash*.165)
   }
   update(0,0,0,0,0)
-  return {group,update,finish}
+  return {group,update,finish,release:()=>metal.dispose()}
 }

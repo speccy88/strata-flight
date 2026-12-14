@@ -4,25 +4,49 @@ import {visibleSectors} from './visibility.js'
 import {nearRoom} from './mine.js'
 import {buildMine,radialTexture} from './environment.js'
 import {makeCockpit} from './cockpit.js'
-import {robotFinish,guardian,makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
+import {releaseRobotFinish,robotFinish,guardian,makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
 const V=T.Vector3,tmp=new V(),aux=new V(),q=new T.Quaternion(),axis=new V(0,1,0)
 const clip=(v,a,b)=>Math.max(a,Math.min(b,v))
-export async function initGraphics(){
- let canvas=document.createElement('canvas')
- const mobile=matchMedia('(pointer:coarse)').matches
- let renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:!mobile,powerPreference:'high-performance',colorBufferType:T.UnsignedByteType})
- try{await renderer.init()}catch{
-  const {Raster}=await import('./software.js')
-  canvas=document.createElement('canvas')
-  renderer=new Raster(canvas)
+// Create a fresh canvas for each backend. WebKit locks it to its first context.
+async function openRenderer(mobile,first=0){
+ for(let pass=first;pass<=2;pass++){
+  const canvas=document.createElement('canvas')
+  let renderer
+  if(pass===2){
+   const {Raster}=await import('./software.js')
+   renderer=new Raster(canvas)
+  }else{
+   try{
+    renderer=new T.WebGPURenderer({
+     canvas,forceWebGL:pass===1,alpha:false,antialias:!mobile,
+     powerPreference:'high-performance',colorBufferType:T.UnsignedByteType
+    })
+    await renderer.init()
+   }catch(e){
+    // Three may have already attempted WebGL on the original canvas.
+    if(renderer?.backend?.isWebGLBackend)pass=1
+    // Disposing a renderer whose init rejected would restart its animation loop.
+    continue
+   }
+  }
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=1.15
+  document.getElementById('space').replaceChildren(canvas)
+  return renderer
  }
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15
- document.getElementById('space').replaceChildren(canvas)
- return new View(renderer,mobile)
+}
+function retire(renderer){
+ if(!renderer)return
+ renderer.onDeviceLost=()=>{}
+ try{renderer.dispose?.()}catch{ /* An interrupted first draw may leave a partial context. */ }
+}
+export async function initGraphics(){
+ const mobile=matchMedia('(pointer:coarse)').matches
+ return new View(await openRenderer(mobile),mobile)
 }
 class View{
  constructor(renderer,mobile){
-  this.renderer=renderer;this.mobile=mobile;this.api=renderer.backend.cpu?'Software':renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
+  this.mobile=mobile;this.attach(renderer)
   const scene=this.scene=new T.Scene()
   scene.background=new T.Color(0x08111f)
   scene.fog=new T.FogExp2(0x12243a,.026)
@@ -58,6 +82,31 @@ class View{
   this.dynamic=new T.Group();scene.add(this.dynamic)
   this.dims=''
  }
+ attach(renderer){
+  this.renderer=renderer
+  this.api=renderer.backend.cpu?'Software':renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
+  this.dims=''
+  this.deviceError=null
+  renderer.onDeviceLost=info=>{
+   if(this.renderer===renderer)this.deviceError=new Error(info?.message||'Graphics device disconnected')
+  }
+ }
+ async recover(s,error){
+  // Keep the scene, flight state and checkpoints. Only retry the render pass.
+  while(!this.renderer.backend.cpu){
+   console.warn('Switching Strata renderer after a '+this.api+' error',error)
+   const next=this.renderer.backend.isWebGPUBackend?1:2
+   retire(this.renderer)
+   this.attach(await openRenderer(this.mobile,next))
+   try{
+    this.resize(s.settings)
+    if(this.deviceError)throw this.deviceError
+    this.renderer.render(this.scene,this.camera)
+    return
+   }catch(e){error=e}
+  }
+  throw error
+ }
  async load(s){
   const index=s.world.n,detail=!this.renderer.backend.cpu&&s.settings.quality!=='low'
   const changed=this.index!==index||this.detail!==detail||this.local!==this.pack
@@ -65,7 +114,13 @@ class View{
   if(this.mine){this.mine.dispose();this.scene.remove(this.mine.group)}
   this.dynamic.clear();this.fx.length=0;this.flareTime=0
   if(changed){
-   this.images?.dispose()
+   if(this.images){
+    // The cockpit and cloned robots retain their materials across missions.
+    // Retire their cached bind groups before disposing the sampled textures.
+    this.cockpit.release()
+    releaseRobotFinish()
+    this.images.dispose()
+   }
    this.index=index;this.detail=detail;this.local=this.pack
    this.images=images
    this.cockpit.finish(images)
@@ -89,7 +144,10 @@ class View{
   const scale=({high:1.16,low:.68,auto:this.scale})[settings.quality]||1
   const width=Math.round(w*ratio*scale),height=Math.round(h*ratio*scale)
   if(this.dims!==width+'x'+height){
-   this.dims=width+'x'+height;this.renderer.setSize(width,height,false)
+   if(this.deviceError)return
+   try{this.renderer.setSize(width,height,false)}
+   catch(e){this.deviceError=e;return}
+   this.dims=width+'x'+height
    this.camera.aspect=aspect;this.camera.fov=aspect<1?Math.min(103,79+(1-aspect)*45):Math.max(65,79-(aspect-1.65)*15)
    this.camera.updateProjectionMatrix()
   }
@@ -243,6 +301,8 @@ class View{
    m.visible=!!m.count
    if(m.visible){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
   }
-  this.renderer.render(scene,camera)
+  if(this.deviceError)return this.recover(s,this.deviceError)
+  try{this.renderer.render(scene,camera)}
+  catch(e){return this.recover(s,e)}
  }
 }

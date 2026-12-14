@@ -10,6 +10,7 @@ const lamp = (c, gain=2) => new T.Color(c).multiplyScalar(gain);
 const red=lamp(0xff100c,3), hot=lamp(0xff8967,3.5), blue=lamp(0x21ccff,2.7), amber=lamp(0xff6307,2.8),
       green=lamp(0x13ff98,2.5), mint=lamp(0x87ffd8,2.7), white=lamp(0xffecd2,3);
 const paint = new T.MeshStandardMaterial({vertexColors:true, roughness:.47, metalness:.26});
+export function releaseRobotFinish(){paint.dispose()}
 export function robotFinish({maps,normals}){
   paint.map=maps.machine;
   paint.normalMap=normals.machine||null;

@@ -199,9 +199,8 @@ async function launch(n,score=0,point=null){
   await document.fonts.load('700 24px Rajdhani')
   sim=new Flight(n,prefs,score)
   if(point)sim.restore(point)
-  view.pack=imported?.textures;await view.load(sim);view.draw(sim,0)
+  view.pack=imported?.textures;await view.load(sim);await view.draw(sim,0)
   if(sound.disc){sound.disc.phase=0;sound.disc.position(sim)}
-  view.renderer.onDeviceLost=()=>fail('Graphics device disconnected. Reload to restart the game.')
   yaw=-.48;pitch=.5;zoom=1
   sound.play('start')
   if(!point&&n===0)sim.notify(controls.touch?'Left stick to fly · Right stick to aim':'WASD to fly · Mouse to aim · M for map',4.2)
@@ -268,7 +267,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();action('back')
  }else if(k==='Enter'&&!e.target.closest('button,input,select'))panel.querySelector('.primary')?.click()
 })
-addEventListener('resize',()=>{if(view&&sim)view.resize(prefs);redraw()})
+addEventListener('resize',()=>{if(view&&sim&&mode!=='loading')view.resize(prefs);redraw()})
 function backgroundPause(){if(mode==='play')pause()}
 addEventListener('blur',backgroundPause);document.addEventListener('visibilitychange',()=>{if(document.hidden)backgroundPause()})
 let prevPad=[]
@@ -307,6 +306,16 @@ function embers(t){
   ac.fillRect(x,y,k*2.3,k*1.7)
  }
 }
+async function restoreDisplay(pending){
+ state('loading');$('loadtext').textContent='Restoring graphics'
+ try{
+  await pending
+  fps=sec=frames=0
+  if(sim.result)finish()
+  else if(document.hidden)pause()
+  else resume()
+ }catch(e){console.error(e);graphics=null;fail(e.message)}
+}
 function loop(now){
  requestAnimationFrame(loop)
  if(mode!=='play'){menuPad();if(mode==='home')embers(now);return}
@@ -328,7 +337,9 @@ function loop(now){
   sound.setEngine(sim.thrust)
   for(const e of sim.events)if(e.sound)sound.play(e.sound,e.pan,e.vol);else view.event(e)
   sim.events.length=0
-  view.draw(sim,dt);drawHUD($('hud'),sim,view.camera,controls.touch,prefs,fps)
+  const pending=view.draw(sim,dt)
+  if(pending){restoreDisplay(pending);return}
+  drawHUD($('hud'),sim,view.camera,controls.touch,prefs,fps)
   frames++;sec+=real
   if(sec>1.28){fps=Math.round(frames/sec);if(sim.time>2)view.auto(prefs,fps);sec=frames=0}
   if(sim.result)finish()
