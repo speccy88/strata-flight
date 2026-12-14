@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Strata · Texture comparison</title><link rel="icon" href="mark.svg">
+<style>
+@font-face{font-family:Raj;src:url(lib/rajdhani-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Space;src:url(lib/space-grotesk-latin-500-normal.woff2)}
+@font-face{font-family:Mono;src:url(lib/ibm-plex-mono-latin-500-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#070e16;color:#e5eef7;font:15px Space,sans-serif;color-scheme:dark}
+main{max-width:1140px;margin:auto;padding:24px max(4vw,env(safe-area-inset-left)) 36px}
+nav,header,footer,figcaption,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav{border-bottom:1px solid #293644;padding-bottom:15px;margin-bottom:20px}
+a{color:#84dcff;text-decoration-thickness:1px;text-underline-offset:4px}
+h1,h2,strong{margin:0;font:700 34px/1.1 Raj,sans-serif;text-transform:uppercase;letter-spacing:.035em}
+strong{font-size:24px;letter-spacing:.19em;border-left:4px solid #ff742d;padding-left:10px}
+h2{font-size:24px}
+#count,small,span{color:#9aaebf;font:12px Mono,monospace}
+label{display:flex;align-items:center;gap:12px}
+select{border:1px solid #475967;background:#101d2b;color:inherit;font:inherit;padding:9px 14px;border-radius:3px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+figure{margin:0;min-width:0}
+figure img{display:block;width:100%;height:min(43vh,39vw,460px);object-fit:contain;background:#040910;border:1px solid #213140}
+#old{image-rendering:pixelated}
+figcaption{font-size:14px;padding:9px 0}
+.tools{padding:14px 0;border-bottom:1px solid #293644;border-top:1px solid #293644}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:12px;margin:19px 0 26px}
+button{color:#b0c2d2;text-align:left;cursor:pointer;border:0;background:none;font:14px Space,sans-serif;padding:0;min-width:0}
+button img{width:100%;aspect-ratio:1.55;object-fit:cover;display:block;margin-bottom:6px;outline:1px solid #324255}
+button[aria-pressed=true] img,button:hover img{outline:2px solid #ff742d}
+button[aria-pressed=true]{color:#ff9f66}
+button:focus-visible{outline:2px solid #84dcff}
+footer{font-size:14px;color:#adbdcd;padding:16px 0;border-top:1px solid #293644}
+@media(max-width:740px){main{padding:16px}h1{font-size:27px}#grid{grid-template-columns:repeat(4,1fr);gap:14px 10px}button{font-size:12px}#pair{gap:10px}figure img{height:44vw}figcaption{gap:4px;font-size:13px}span,small{font-size:11px}.tools{gap:6px}.tools small{order:3;width:100%}h2{font-size:20px}label,select{width:100%}}
+</style>
+</head><body>
+<main>
+<nav><strong>Strata</strong><a href="./">Return to game</a></nav>
+<header><h1>Texture comparison</h1><label>Mission <select id="mission" aria-label="Mission"></select></label></header>
+<section id="pair">
+<figure><img id="old" src="reference/floor-0.png" alt="Original Descent 3 texture"><figcaption>Descent 3 source <span id="originalSize"></span></figcaption></figure>
+<figure><img id="fresh" src="tiles/floor-0.webp" alt="Updated Strata texture"><figcaption>Strata remake <span id="newSize"></span></figcaption></figure>
+</section>
+<div class="tools"><h2 id="name" aria-live="polite"></h2><small id="file"></small><a id="save" download>Download WebP</a></div>
+<section id="grid" aria-label="Mission textures"></section>
+<footer><div>64 remakes across four missions</div><a href="texture-inventory.csv" download>Download source inventory (CSV)</a></footer>
+</main><script type="module" src="materials.js"></script></body></html>

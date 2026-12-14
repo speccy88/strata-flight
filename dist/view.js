@@ -1,10 +1,10 @@
 import * as T from './lib/three.webgpu.min.js'
-import {loadImages} from './basin.js'
+import {loadSurfaces} from './surfaces.js'
 import {visibleSectors} from './visibility.js'
 import {nearRoom} from './mine.js'
 import {buildMine,radialTexture} from './environment.js'
 import {makeCockpit} from './cockpit.js'
-import {guardian,makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
+import {robotFinish,guardian,makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
 const V=T.Vector3,tmp=new V(),aux=new V(),q=new T.Quaternion(),axis=new V(0,1,0)
 const clip=(v,a,b)=>Math.max(a,Math.min(b,v))
 export async function initGraphics(){
@@ -18,7 +18,7 @@ export async function initGraphics(){
  }
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15
  document.getElementById('space').replaceChildren(canvas)
- const view=new View(renderer,mobile);view.images=await loadImages();return view
+ return new View(renderer,mobile)
 }
 class View{
  constructor(renderer,mobile){
@@ -58,10 +58,21 @@ class View{
   this.dynamic=new T.Group();scene.add(this.dynamic)
   this.dims=''
  }
- load(s){
+ async load(s){
+  const index=s.world.n,detail=!this.renderer.backend.cpu&&s.settings.quality!=='low'
+  const changed=this.index!==index||this.detail!==detail||this.local!==this.pack
+  const images=changed?await loadSurfaces(index,this.pack,detail):this.images
   if(this.mine){this.mine.dispose();this.scene.remove(this.mine.group)}
   this.dynamic.clear();this.fx.length=0;this.flareTime=0
-  this.mine=buildMine(s.world,this.images,this.pack);this.scene.add(this.mine.group)
+  if(changed){
+   this.images?.dispose()
+   this.index=index;this.detail=detail;this.local=this.pack
+   this.images=images
+   this.cockpit.finish(images)
+   robotFinish(images)
+   this.sun.color.set([0xffbb87,0xff9762,0x94baff,0xffb474][index])
+  }
+  this.mine=buildMine(s.world,images);this.scene.add(this.mine.group)
   this.core=makeCore();this.core.position.copy(s.core.p)
   this.gate=makeGate();this.gate.position.copy(s.world.gate)
   this.dynamic.add(this.core,this.gate)
@@ -152,7 +163,7 @@ class View{
   scene.fog.color.set(s.escape?0x511b16:[0x142a40,0x2e1d1d,0x211831,0x142e3c][s.world.n])
   scene.fog.density=s.escape?.027+.005*Math.sin(s.time*5):.024
   scene.fog.density+=(.0105-scene.fog.density)*surface
-  scene.fog.color.lerp(this.color.set(0x644653),surface)
+  scene.fog.color.lerp(this.color.set([0x535671,0x985336,0x393967,0x485550][s.world.n]),surface)
   for(const list of [s.drones,s.items])for(const d of list){
    let model=this.models.get(d)
    const show=!d.gone&&(d.hp===undefined||d.hp>0)&&visible.rooms.has(d.zone??nearRoom(s.world,d.p))&&d.p.distanceToSquared(s.pos)<53*53

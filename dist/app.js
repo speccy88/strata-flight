@@ -126,8 +126,16 @@ function settings(){
  field('quality','Resolution',{auto:'Adaptive',high:'High',low:'Performance'})+
  field('sensitivity','Look sensitivity',null,35,185)+field('effects','Sound effects')+field('music','Music')+
  field('auto','Touch autofire')+field('assist','Touch and gamepad aim assist')+field('invert','Invert vertical look')+field('cockpit','Show cockpit')+field('lamp','Headlight')+field('shake','Camera shake')+field('stats','Show frame rate')+'</div>'+
+ '<div class="row">Soundtrack <span id="track"></span></div>'+
+ (!sim?'<a class="compare" href="materials.html">Compare textures</a>':'')+
  (view?'<div class="row">Renderer <span>'+view.api+'</span></div>':'')+btn('back','Done',true)
+ updateTrack()
 }
+function updateTrack(){
+ const track=$('track')
+ if(track)track.textContent=sound.disc?.current?.name||(!sound.ctx||sound.disc?'Descent 3':'Strata')
+}
+addEventListener('scorechange',updateTrack)
 panel.addEventListener('input',e=>{
  const el=e.target,k=el.dataset.key
  if(!k)return
@@ -191,7 +199,8 @@ async function launch(n,score=0,point=null){
   await document.fonts.load('700 24px Rajdhani')
   sim=new Flight(n,prefs,score)
   if(point)sim.restore(point)
-  view.pack=imported?.textures;view.load(sim);view.draw(sim,0)
+  view.pack=imported?.textures;await view.load(sim);view.draw(sim,0)
+  if(sound.disc){sound.disc.phase=0;sound.disc.position(sim)}
   view.renderer.onDeviceLost=()=>fail('Graphics device disconnected. Reload to restart the game.')
   yaw=-.48;pitch=.5;zoom=1
   sound.play('start')
@@ -315,6 +324,7 @@ function loop(now){
    $('laser').setAttribute('aria-label',sim.weapon?'Fire arc burst':'Fire laser')
   }
   if(sim.escape&&sound.scene!=='escape')sound.setScene('escape')
+  sound.disc?.position(sim)
   sound.setEngine(sim.thrust)
   for(const e of sim.events)if(e.sound)sound.play(e.sound,e.pan,e.vol);else view.event(e)
   sim.events.length=0

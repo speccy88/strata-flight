@@ -166,3 +166,4 @@ body :is(input,textarea,[contenteditable]:not([contenteditable="false"]),[conten
 #report:not(:empty){padding:12px 0;color:#a7e6ff}
 [data-action="assets"]{margin:0 0 12px}
 .crewRoute{font:700 15px Rajdhani;color:#82ffd9;margin:8px 0;padding:8px 14px;background:#14423f;border:1px solid #67fdb655}
+.compare{display:block;color:var(--cyan);text-underline-offset:4px;padding:15px 0 10px;font-size:1rem}

@@ -1,3 +1,4 @@
+import {projectUV} from './surfaces.js'
 import * as T from './lib/three.webgpu.min.js';
 
 // Build each rigid part once. At run time each one is two draws (painted
@@ -9,6 +10,13 @@ const lamp = (c, gain=2) => new T.Color(c).multiplyScalar(gain);
 const red=lamp(0xff100c,3), hot=lamp(0xff8967,3.5), blue=lamp(0x21ccff,2.7), amber=lamp(0xff6307,2.8),
       green=lamp(0x13ff98,2.5), mint=lamp(0x87ffd8,2.7), white=lamp(0xffecd2,3);
 const paint = new T.MeshStandardMaterial({vertexColors:true, roughness:.47, metalness:.26});
+export function robotFinish({maps,normals}){
+  paint.map=maps.machine;
+  paint.normalMap=normals.machine||null;
+  paint.normalScale.setScalar(.65);
+  paint.color.setScalar(2.2);
+  paint.needsUpdate=true;
+}
 const light = new T.MeshBasicMaterial({vertexColors:true});
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
 
@@ -117,6 +125,7 @@ class Batch {
       geometry.setAttribute('color',new T.Float32BufferAttribute(c,3));
       if(n.length) geometry.setAttribute('normal',new T.Float32BufferAttribute(n,3));
       geometry.setIndex(i);if(!n.length)geometry.computeVertexNormals();
+      if(!j) projectUV(geometry,.85);
       geometry.computeBoundingSphere();
       g.add(new T.Mesh(geometry,j?light:paint));
     });

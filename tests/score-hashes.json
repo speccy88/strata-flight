@@ -1,0 +1,62 @@
+{
+  "L03Caves": {
+    "osf": "0546e329e701eea48fec58914265f2352f8772602205dcbc8304b36e70e978a0",
+    "pcm": "747a8f3d6b50cf118f078ffb3c00529c221c71002feade4c1d13acd7e363f9d3"
+  },
+  "L03Inside1A": {
+    "osf": "a21b301700a9789e69c067a5ea35d073a2bb56e985d756f645435fe36b29f1a3",
+    "pcm": "53fa21a91f907dfd46abdf7d3cbaaeba1e58de0f278b82190b928a2957536870"
+  },
+  "L03Inside2A": {
+    "osf": "dc8065f3fe717accd3c9e47e43b64a8c339183d12aa07e18a4fc43913375ccef",
+    "pcm": "058b99fd31d7c98372ab13dd71ca1266de757ce746c327562f4ec0b3d880e515"
+  },
+  "L09Factory": {
+    "osf": "15e1b2a6808946d3cf20835986bb1a6c5484b22ddb4f0167eae6db040d3dee27",
+    "pcm": "0bf7f842a797dd3bd0a29cd2bdaae86a0fa96163e80731cd857ea286a23d50dd"
+  },
+  "L10Outside": {
+    "osf": "e04a1e47a75e51ead8f22905ae33f10561864f740bbf7a838b17b7d38352a6b9",
+    "pcm": "42890352d19a01798f07e83aa578ceab44ae4f279d851e2ae7948350c8f34902"
+  },
+  "L15BossA": {
+    "osf": "bc82f72e7df5eccffbbf206dcb1df04811c68e14f219992e16abc4a1467a0655",
+    "pcm": "5269ed91f3f96d2e9587aef44ea732ec348f43ffb4382655ed79e43a9031d9fb"
+  },
+  "L1Bldg1wav": {
+    "osf": "d1b24daa2c6b4002d2bc39ba51bfaf14f941db425ac8e2557c8eb64663a4ab87",
+    "pcm": "2e40ed862b9157129d8d97a49327e422cc5fc3954146de272b8f87c412ab8075"
+  },
+  "L1FinalB": {
+    "osf": "3918564f92ed18623bfd82f27a0c2e0b3443a72c6b8f9593e428cbbc07b8d177",
+    "pcm": "4ac305c7842cde10abc7a54a2ad9468cbcadc9ede1bc9653e764ad7ae4a59db2"
+  },
+  "L1Intro": {
+    "osf": "ba81b5c8b152b2bfdb08d535905107f1baf546cee5a79cf2780e10690c54715a",
+    "pcm": "ace7a5de7939a88d790e56ecf60c7eaf628461da256db8b2f972e4c93b9517a3"
+  },
+  "L2Final": {
+    "osf": "618cca1de1342825d4b9f82ed90660581822b764cb3bcbbde586027232839d25",
+    "pcm": "c66222f42947bbcd44dee7bb69d54bd9a8b83d816022d71ad594bde65ff31de5"
+  },
+  "L2IntroArea": {
+    "osf": "0df24ba27f9274a034592c602f944ca76a4094e852a437f70c8cbe8073dc2f68",
+    "pcm": "3e2f1fbb085d2674df9b961586fb907ad41bb130a42981255654797a03b5d869"
+  },
+  "L2Medium": {
+    "osf": "052d51f9bc723068a36f301cf4718ef2f8f7fea48e44d76895956545281e6121",
+    "pcm": "28fd3be77da9fb7e625160a820a48bf9e313ea3487ad0dc90e765431a7134037"
+  },
+  "L5Escape": {
+    "osf": "c52da2eb674544398438f668fa3d7b25b9c078bbadcbadd90bec547ab7d788e2",
+    "pcm": "72f255d118040439ca50bf8048904743028a36a244a7388bb963c0c96e011c22"
+  },
+  "MenuCredits": {
+    "osf": "e73337d9d026e576eee64791afc8c78ea47eb3c0fd6e3c802a6f8d46accee47e",
+    "pcm": "8495441e606c22c79ce5549c620a46d38a7f69e81ec7627e7584be6f7577c5ba"
+  },
+  "MenuMain": {
+    "osf": "f78b922e2ec11dd4b183ba63b0c7bc588cd156d4fcf010fe17ad728631b2c194",
+    "pcm": "c33952a207ac6f291a454400c5e4f2e7ffab47b5dfbbc77b73c7f9124d676ea7"
+  }
+}

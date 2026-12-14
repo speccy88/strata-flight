@@ -1,3 +1,4 @@
+import {DiscScore} from './score.js'
 // A short-lived worker synthesizes the sample bank while the menu is visible.
 const RATE = 24000, TAU = Math.PI * 2
 const {sin, exp, min, max, pow} = Math
@@ -221,6 +222,13 @@ export class Sound {
         this.score = ctx.createGain()
         this.score.gain.value = this.music
         this.score.connect(master)
+        this.discGain=ctx.createGain()
+        this.discGain.connect(this.score)
+        this.disc=new DiscScore(ctx,this.discGain,()=>{
+          this.disc=null
+          this._mix()
+          this._clock()
+        })
         this.mood = ctx.createGain()
         this.mood.gain.value = 0
         this.mood.connect(this.score)
@@ -294,7 +302,9 @@ export class Sound {
 
   _mix() {
     const level = active(this.scene) ? .80 : this.scene === 'menu' ? .94 : this.scene === 'pause' ? .32 : 0
-    this.mood.gain.setTargetAtTime(level,this.ctx.currentTime,.14)
+    this.disc?.update(this.scene)
+    this.discGain.gain.setTargetAtTime(this.scene==='win'?.8:level,this.ctx.currentTime,.12)
+    this.mood.gain.setTargetAtTime(this.disc?0:level,this.ctx.currentTime,.14)
     if (this.motor) this._engine()
   }
 
@@ -364,7 +374,7 @@ export class Sound {
   }
 
   _clock() {
-    if (!this.ctx || this.ctx.state !== 'running' || document.hidden || !this.music || !hasScore(this.scene)) {
+    if (this.disc || !this.ctx || this.ctx.state !== 'running' || document.hidden || !this.music || !hasScore(this.scene)) {
       clearInterval(this.timer)
       this.timer = null
       return

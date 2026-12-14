@@ -1,3 +1,4 @@
+import {projectUV} from './surfaces.js'
 // Camera-local geometry. The airframe is mirrored after vertex colours and bevels
 // have been baked so the two sides share one material pass for each finish.
 import * as T from './lib/three.webgpu.min.js'
@@ -192,6 +193,14 @@ export function makeCockpit(camera) {
   const leds=new T.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false})
   const pulse=leds.clone()
   const geometry=buildFrame()
+  projectUV(geometry[0],1.25)
+  function finish({maps,normals}){
+    metal.map=maps.pilot
+    metal.normalMap=normals.pilot||null
+    metal.normalScale.setScalar(.48)
+    metal.color.setScalar(1.55)
+    metal.needsUpdate=true
+  }
   const original=geometry.map(g=>g.attributes.position.array.slice())
   const materials=[metal,leds,pulse]
   for(let i=0;i<3;i++) {
@@ -229,5 +238,5 @@ export function makeCockpit(camera) {
     metal.emissive.setRGB(.002+flash*.026,.004+flash*.098,.007+flash*.165)
   }
   update(0,0,0,0,0)
-  return {group,update}
+  return {group,update,finish}
 }

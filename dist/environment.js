@@ -1,24 +1,11 @@
 import * as T from './lib/three.webgpu.min.js'
 import {hall as H,bevel} from './mine.js'
 import {basin} from './basin.js'
-import {createSurfaces} from './surfaces.js'
 const V=T.Vector3,C=T.Color
 const dirs=[new V(0,0,-1),new V(1,0,0),new V(0,0,1),new V(-1,0,0),new V(0,1,0),new V(0,-1,0)]
 const gold=0xff9d36,ice=0x69deff,hot=0xff4e24,white=0xd6faff
 const color=c=>new C(c)
 const rect=(w,h)=>[[0,0],[w,0],[w,h],[0,h]]
-let surfaces,defaults
-export function applyTextures(pack={}){
- if(!defaults)return
- for(const key of ['wall','floor','trim','shutter','rock']){
-  if(surfaces[key]!==defaults[key])surfaces[key].dispose()
-  const image=pack[key]
-  if(!image){surfaces[key]=defaults[key];continue}
-  const t=new T.CanvasTexture(image)
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
-  surfaces[key]=t
- }
-}
 export function radialTexture(){
  const c=document.createElement('canvas');c.width=c.height=128
  const g=c.getContext('2d'),gradient=g.createRadialGradient(64,64,0,64,64,64)
@@ -54,15 +41,14 @@ function bayNumber(w){
 }
 const oct=(d,b=bevel)=>[[-d+b,-d],[d-b,-d],[d,-d+b],[d,d-b],[d-b,d],[-d+b,d],[-d,d-b],[-d,-d+b]]
 const interp=(a,b,u)=>a.map((x,i)=>x+(b[i]-x)*u)
-export function buildMine(w,images,pack){
+export function buildMine(w,{maps,normals}){
  let updateBasin
- surfaces??={...createSurfaces(),...images,glow:radialTexture()}
- defaults??={...surfaces};applyTextures(pack)
+ const surfaces={...maps,glow:radialTexture()}
  const group=new T.Group(),mats={},labels={},chunks=[],doors=[],rotors=[]
  function mat(k){
   if(mats[k])return mats[k]
   const t=labels[k]||surfaces[k]||null
-  if(['armor','wall','floor','rock','shutter'].includes(k))return mats[k]=new T.MeshPhongMaterial({map:t,side:T.DoubleSide,vertexColors:true,shininess:k==='rock'?8:30,specular:k==='rock'?0x101015:0x25303d})
+  if(['armor','wall','floor','rock','shutter','tech','hull'].includes(k))return mats[k]=new T.MeshPhongMaterial({map:t,normalMap:normals[k]||null,normalScale:new T.Vector2(k==='rock'?1.8:.9,k==='rock'?1.8:.9),side:T.DoubleSide,vertexColors:true,shininess:k==='rock'?8:46,specular:k==='rock'?0x14131b:0x3a414d})
   return mats[k]=new T.MeshBasicMaterial({map:t,side:T.DoubleSide,vertexColors:true,toneMapped:false,...(k==='glow'?{blending:T.AdditiveBlending,transparent:true,depthWrite:false,forceSinglePass:true}:{})})
  }
  function chunk(mid,rad,id,kind){
@@ -91,14 +77,14 @@ export function buildMine(w,images,pack){
   function rail(k,a,b,width,depth,tone,scale=1){
    const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)
    const pt=(p,t,s=0)=>[p[0]-t*dy/l,p[1]+t*dx/l,p[2]+s]
-   const h=width/2,uv=rect(l/(scale*2),width/scale)
+   const h=width/2,uv=k==='beam'?[[0,0],[0,l/(scale*2)],[1,l/(scale*2)],[1,0]]:rect(l/(scale*2),width/scale)
    quad(k,[pt(a,-h),pt(b,-h),pt(b,h),pt(a,h)],tone,uv)
    if(depth){
     const shade=color(tone).multiplyScalar(.35)
     for(const d of [-h,h])quad('trim',[pt(a,d),pt(b,d),pt(b,d,depth),pt(a,d,depth)],shade,rect(l/2,depth))
    }
   }
-  function beam(a,b,width,depth,tone,k='trim'){rail(k,a,b,width,depth,tone,1.2)}
+  function beam(a,b,width,depth,tone,k='beam'){rail(k,a,b,width,depth,tone,1.2)}
   function light(a,b,width,c){
    const ext=(p,v,t)=>[p[0]+(v[0]-p[0])*t,p[1]+(v[1]-p[1])*t,p[2]-.015]
    rail('solid',a,b,width,0,c);rail('solid',ext(a,b,.03),ext(b,a,.03),width*.46,0,color(c).lerp(color(0xffffff),.75))
@@ -135,7 +121,7 @@ export function buildMine(w,images,pack){
  for(const room of w.rooms){
   const s=room.r,p=room.p,accent=tint(room),cavern=['rock','forge'].includes(room.role)
   const obj=chunk(p,room.id?22:80,room.id,"rooms")
-  if(!room.id)updateBasin=basin(obj,w,surfaces,mats)
+  if(!room.id)updateBasin=basin(obj,w,surfaces,mats,normals)
   const {basis,quad,panel,beam,light,frame,finish}=builder(obj)
   for(const dir of dirs){
    if(!room.id&&dir.z!==-1)continue
@@ -143,7 +129,7 @@ export function buildMine(w,images,pack){
    if(!room.id){
     for(const j of [-1,1])for(let i=0;i<5;i++)for(let k=0;k<3;k++){
      const x=s+i*6,y=k*6-s
-     panel(i%2?'trim':'armor',j*x,y,j*(x+6),y+6,s+.02,0x969aab)
+     panel(i%2?'tech':k===0?'hull':'armor',j*x,y,j*(x+6),y+6,s+.02,0xbabed1)
      beam([j*x,y,s-.2],[j*x,y+6,s-.2],.36,.28,0x8294a4)
     }
    }
@@ -182,7 +168,7 @@ export function buildMine(w,images,pack){
    const coords=[-s,-(s+H)*.5,-H,0,H,(s+H)*.5,s]
    const illumination=(x,y)=>{
     const edge=Math.min(s-Math.abs(x),s-Math.abs(y))
-    const t=new C(0x8a9ab1).multiplyScalar((edge<1?.09:.48)*(f?1.3:1))
+    const t=new C(0xa6b8cd).multiplyScalar((edge<1?.14:.66)*(f?1.3:1))
     const spill=Math.exp(-.59*(Math.abs(x)-(s-1.35))**2)
     const warm=0.45*Math.exp(-.26*(y+s*.57)**2)
     t.add(color(0xff762d).multiplyScalar(warm)).add(color(accent).multiplyScalar(spill*1.3))
@@ -199,7 +185,13 @@ export function buildMine(w,images,pack){
      quad(texture,[[a,b,dz(a,b)],[c,b,dz(c,b)],[c,d,dz(c,d)],[a,d,dz(a,d)]],shade)
     }else{
      const center=i>=2&&i<=3&&j>=2&&j<=3
-     const tex=texture==='wall'&&!center&&((j===0||j===5)||(i+j+room.id)%4===0)?'trim':texture==='wall'&&((i+j)%3||!room.id)?'armor':texture
+     let tex=texture
+     if(texture==='wall'){
+      if(j===0||j===5)tex='hull'
+      else if((i===0||i===5)&&j>0&&j<5)tex='tech'
+      else if((i+j+room.id)%4===0&&!center)tex='trim'
+      else if((i+j)%3||!room.id)tex='armor'
+     }
      panel(tex,a,b,c,d,s,shade)
     }
    }
@@ -318,10 +310,10 @@ export function buildMine(w,images,pack){
   for(let j=0;j<n;j++){
    const start=min+(max-min)*j/n,end=min+(max-min)*(j+1)/n
    for(let i=0;i<8;i++){
-    const a=pts[i],b=pts[(i+1)%8],diagonal=i%2,tex=diagonal?'trim':i===0?'floor':'wall'
+    const a=pts[i],b=pts[(i+1)%8],diagonal=i%2,tex=diagonal?'trim':i===0?'floor':i===4?'hull':j%3===1?'tech':'wall'
     for(let k=0;k<2;k++){
      const p=interp(a,b,k*.5),q=interp(a,b,(k+1)*.5)
-     const c1=color(0x364152).add(color(accent).multiplyScalar(.58)),c2=color(diagonal?0x8eabc9:0x465064)
+     const c1=color(0x52667b).add(color(accent).multiplyScalar(.58)),c2=color(diagonal?0x98bbd9:0x64768c)
      const mid=(start+end)*.5,sh1=c1.clone().multiplyScalar(.2),sh2=c2.clone().multiplyScalar(.31)
      const u=k*.5,v=u+.5
      quad(tex,[[...p,start],[...q,start],[...q,mid],[...p,mid]],k?[sh2,sh1,c1,c2]:[sh1,sh2,c2,c1],[[u,0],[v,0],[v,.5],[u,.5]])
@@ -355,7 +347,7 @@ export function buildMine(w,images,pack){
     const {basis,panel,beam,light,finish}=builder(part)
     basis(e.mid,e.dir)
     for(const side of [-1,1]){
-     panel('shutter',-H,0,H,d*H,side*.18,0xbdbcc2)
+     panel('shutter',-H,0,H,d*H,side*.18,0xd3d3df,[[0,.5],[1,.5],[1,(1+d)*.5],[0,(1+d)*.5]])
      panel('hazard',-H,0,H,d*.49,side*.21,0xffffff,rect(5,.45))
      light([-1.9,d*.73,side*.24],[1.9,d*.73,side*.24],.22,e.locked?hot:ice)
     }
@@ -365,7 +357,7 @@ export function buildMine(w,images,pack){
  }
  return {group,update(pos,time,visible,escape){
   const alarm=escape?.5+.5*Math.sin(time*6):0
-  for(const k of ['solid','glow','wall','trim','floor','armor']){
+  for(const k of ['solid','glow','wall','trim','beam','floor','armor','hull','tech','shutter','rock']){
    if(mats[k])mats[k].color.setRGB(1+alarm*.6,1-alarm*.57,1-alarm*.72)
   }
   updateBasin(pos)
@@ -374,6 +366,7 @@ export function buildMine(w,images,pack){
   for(const {part,e,d} of doors){part.visible=e.open<1;part.position[e.v]=d*H*e.open}
  },dispose(){
   group.traverse(o=>o.geometry?.dispose())
+  surfaces.glow.dispose();surfaces.fence?.dispose()
   for(const m of Object.values(mats))m.dispose()
   for(const m of Object.values(labels))m.dispose()
  }}

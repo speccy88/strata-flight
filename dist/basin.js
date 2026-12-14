@@ -5,24 +5,12 @@ export function onSurface(w,p,r=0){
  const s=w.rooms[0].r
  return p.z>=-s+r && p.z<=bounds.end-r && Math.abs(p.x)<=bounds.x-r && p.y>=-s+r && p.y<=bounds.top-r
 }
-let images
-export async function loadImages(){
- if(images)return images
- const loader=new T.TextureLoader()
- const [sky,armor]=await Promise.all(['sky','armor'].map(async key=>{
-  const t=await loader.loadAsync(key+'.webp')
-  t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping
-  if(key==='armor'){t.wrapT=T.RepeatWrapping;t.anisotropy=4}
-  return t
- }))
- return images={sky,armor}
-}
 // A single batch for each finish. The escarpment and infrastructure sit
 // outside the flight volume so a pilot can skim the entire landing strip.
-export function basin(obj,w,surfaces,mats){
+export function basin(obj,w,surfaces,mats,normals){
  const s=w.rooms[0].r,xlim=bounds.x,far=bounds.end
  const sky=new T.Mesh(new T.SphereGeometry(215,64,32),mats.sky=new T.MeshBasicMaterial({map:surfaces.sky,side:T.DoubleSide,toneMapped:false,fog:false}))
- sky.scale.x=-1;sky.rotation.y=-1.66-w.n*.23;sky.renderOrder=4;obj.add(sky)
+ sky.scale.x=-1;sky.rotation.y=[-1.84,-1.77,-1.48,-1.86][w.n];sky.renderOrder=4;obj.add(sky)
  const bins={}
  const primitive={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(1,0),tube:new T.CylinderGeometry(.5,.5,1,10)}
  let seed=9864+w.n*249
@@ -36,7 +24,7 @@ export function basin(obj,w,surfaces,mats){
   for(let j=0;j<position.count;j++){
    p.fromBufferAttribute(position,j).applyMatrix4(m);layer.a.push(p.x,p.y,p.z)
    layer.c.push(rgb.r,rgb.g,rgb.b)
-   layer.uv.push(uv.getX(j),uv.getY(j))
+   layer.uv.push(uv.getX(j)*(k==='tower'?2:1),uv.getY(j)*(k==='beam'&&v>10?6:1))
   }
   if(geo.index)for(const i of geo.index.array)layer.i.push(i+off)
   else for(let i=0;i<position.count;i++)layer.i.push(i+off)
@@ -47,7 +35,7 @@ export function basin(obj,w,surfaces,mats){
   box(dark,x,h/2-14,z,wide,h,wide)
   for(let y=0;y<h-2;y+=4){
    const width=wide*(rand()>.4?1.05:1.17)
-   box(y%12?grey:ochre,x,y-12,z,width,3.75,width)
+   part('tower','box',y%12?0xc8d4e3:0xe2a475,x,y-12,z,width,3.75,width)
    for(let i=-1;i<=1;i++)strip(i===0?cyan:0xffad6c,x+i*width*.29,y-11.5,z+width*.505,width*.21,.17,.11)
   }
   for(const sign of [-1,1]){
@@ -69,12 +57,12 @@ export function basin(obj,w,surfaces,mats){
   if(Math.abs(x)<50&&z<far+11)z=-s-14-rand()*18
   if(Math.abs(x)<11&&z<0)continue
   const h=4+rand()*(Math.abs(x)<25?8:20)
-  part('stone','rock',i%3===0?0xc0a196:0x8a8193,x,-11,z,5+rand()*7,h,6+rand()*5,.07,rand()*6,.08)
+  part('stone','rock',i%3===0?0xf5d9c5:0xc6c1d5,x,-11,z,5+rand()*7,h,6+rand()*5,.07,rand()*6,.08)
  }
  // Size and orientation of the launch apron match the simulated ground.
  for(let i=-5;i<=5;i++)for(let j=0;j<10;j++){
   const x=i*7.6,z=-s+3.8+j*7.6
-  part('deck','box',Math.abs(i)>1?0x877a7e:0xa8a7ae,x,-s-.51,z,7.59,1,7.59)
+  part(Math.abs(i)===1||!i?'deck':'apron','box',Math.abs(i)>1?(j%3?0xa5a2a7:0x928e95):0xa8a7ae,x,-s-.51,z,7.59,1,7.59)
   if(Math.abs(i)===1){
    strip(cyan,i*5.4,-s+.02,z,.13,.04,4.2)
    box(ochre,i*6.2,-s+.02,z,.7,.05,7.42)
@@ -97,8 +85,8 @@ export function basin(obj,w,surfaces,mats){
   // Cantilever gantries, crossing braces, hanging service conduits.
   for(const i of [0,1]){
    const dx=sign*(i?45:28),dz=i?32:-s-6
-   box(ochre,dx,3,dz,2,30,2)
-   box(grey,dx,16,dz,15,1.3,2.5)
+   part('beam','box',ochre,dx,3,dz,2,30,2)
+   part('beam','box',0xa3b2be,dx,16,dz,15,1.3,2.5)
    for(let k=-5;k<=5;k+=2){
     box(ochre,dx+k,17.75,dz,.31,3.1,.54,0,0,k%4===1||k%4===-3?.69:-.69)
     strip(0xffa455,dx+k,15.25,dz,.51,.25,2.4)
@@ -106,6 +94,12 @@ export function basin(obj,w,surfaces,mats){
    box(grey,dx,19,dz,15,.47,1.05)
    box(dark,dx+sign*2,14,dz,4,2,3)
    box(ochre,dx+sign*2,9,dz,1.5,14,1.5,0,0,-sign*.5)
+  }
+  // Crates sit behind the collision boundary, clear of flight paths.
+  for(let i=0;i<6;i++)for(let j=0;j<(i%3===0?2:1);j++){
+   const z=4+i*8,dx=sign*(xlim+2)
+   part('cargo','box',j?0xf6bc83:0xd9ebff,dx,-.09+j*3.62,z,3.75,3.55,4.9)
+   for(let end of [-1,1])box(dark,dx,-.09+j*3.62,z+end*2.4,3.86,3.66,.18)
   }
   for(let i=0;i<4;i++)box(i%2?dark:ochre,sign*18,-s+1.5+i*2.8,-s-2,21,2.8,3.9)
  }
@@ -135,8 +129,9 @@ export function basin(obj,w,surfaces,mats){
   const geom=new T.BufferGeometry()
   for(const [name,data,n] of [['position',b.a,3],['color',b.c,3],['uv',b.uv,2]])geom.setAttribute(name,new T.Float32BufferAttribute(data,n))
   geom.setIndex(b.i);geom.computeVertexNormals()
-  const map=({stone:surfaces.rock,deck:surfaces.floor,plate:surfaces.armor,metal:surfaces.trim})[k]
-  const m=mats['exterior'+k]=k==='bulb'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):new T.MeshPhongMaterial({map,vertexColors:true,specular:0x343239,shininess:22,flatShading:true})
+  const finish=({stone:'rock',deck:'floor',plate:'hull',metal:'trim',tower:'tower',apron:'apron',cargo:'crate',beam:'beam'})[k]
+  const map=surfaces[finish]
+  const m=mats['exterior'+k]=k==='tower'?new T.MeshBasicMaterial({map,vertexColors:true}):k==='bulb'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):new T.MeshPhongMaterial({map,normalMap:normals[finish]||null,vertexColors:true,specular:k==='stone'?0x111217:0x343239,shininess:k==='stone'?8:36,flatShading:true})
   obj.add(new T.Mesh(geom,m))
  }
  for(const g of Object.values(primitive))g.dispose()
