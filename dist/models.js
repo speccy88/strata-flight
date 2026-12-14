@@ -370,7 +370,44 @@ function pickup(g,kind){
   m.rotation.z=kind==='key' ? .155 : 0;
   fit(g,.76);
 }
+export function guardian(){
+ return getModel('guardian',g=>{
+  heavy(g)
+  const b=new Batch()
+  for(let j=0;j<6;j++)b.frame(0,0,0,0,0,j*PI/3,()=>{
+   b.block(steel,0,1.66,0,.38,1.1,.35,.08)
+   b.block(crimson,0,2.14,0,.89,.54,.57,.13)
+   b.block(hot,0,2.14,.32,.61,.11,.13)
+   b.arc(amber,1.88,.08,.39,.06,8,1.16,.82)
+   b.arc(nickel,2.42,.18,.09,.22,8,1.22,.70)
+  })
+  b.finish(g,'sweep');fit(g,2.56)
+ })
+}
 export function makePickup(kind) {
+ if(kind==='pod'||kind==='relay')return getModel(kind,g=>{
+  const b=new Batch(),pod=kind==='pod',glow=pod?mint:amber
+  if(pod){
+   b.block(steel,0,0,0,1.25,2.6,1.04,.33)
+   b.block(ice,0,0,0,1.35,2.45,1.1,.28)
+   b.block(dark,0,.37,0,1.16,1.32,1.19,.18)
+   b.block(0x116666,0,.40,0,.95,1.07,1.22,.17)
+   for(const i of both){
+    b.block(orange,0,i,0,1.34,.31,1.17,.1)
+    b.block(mint,i*.63,0,0,.079,1.5,1.24)
+   }
+   b.block(mint,0,.42,0,.51,.14,1.27)
+   b.block(mint,0,.42,0,.14,.51,1.27)
+  }else{
+   b.profile(steel,0,0,8,[-.52,.4],[0,.92],[.52,.4])
+   b.profile(glow,0,0,8,[-.66,.24],[.66,.24])
+   for(let j=0;j<3;j++){
+    b.arc(nickel,1.15,.29,0,.42,12,j*TAU/3,1.65)
+    b.arc(glow,1.15,.12,0,.45,12,j*TAU/3,1.60)
+   }
+  }
+  b.finish(g,'pickup');halo(g,pod?0x2effc9:0xffa133,4.8);fit(g,1.29)
+ })
   return getModel('pickup-'+kind,g=>pickup(g,kind));
 }
 

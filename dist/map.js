@@ -13,7 +13,7 @@ function bounds(points) {
   return {l,r,t,b};
 }
 
-export function drawMap(canvas, world, playerPos, forward, targetRoom, path=[], yaw=-.48, pitch=.5, zoom=1) {
+export function drawMap(canvas, world, playerPos, forward, targetRoom, path=[], yaw=-.48, pitch=.5, zoom=1,items=[],objective=null) {
   const w=canvas.clientWidth, h=canvas.clientHeight, dpr=Math.min(2,globalThis.devicePixelRatio||1);
   if (!w || !h || !world?.rooms?.length) return;
   if (canvas.width!==Math.round(w*dpr)) canvas.width=Math.round(w*dpr);
@@ -35,6 +35,7 @@ export function drawMap(canvas, world, playerPos, forward, targetRoom, path=[], 
     for(const x of [-r,r]) for(const y of [-r,r]) for(const z of [-r,r])
       points.push(rotate(add(p,x,y,z)));
   }
+  for(const x of [-38,38])for(const y of [-9,26])points.push(rotate({x,y,z:62}));
   const bb=bounds(points);
   const scale=Math.min((w-Math.min(w*.23,105))/(bb.r-bb.l),
     (h-Math.min(h*.26,90))/(bb.b-bb.t))*zoom;
@@ -66,6 +67,10 @@ export function drawMap(canvas, world, playerPos, forward, targetRoom, path=[], 
     ctx.fillRect(x-.6,y-.6,1.2,1.2);
   }
 
+  const pad=[[-38,-9],[38,-9],[38,62],[-38,62],[-38,-9]].map(([x,z])=>project({x,y:-9,z}))
+  line(pad,'#5bc8ea77',1,'#4babc010')
+  const gate=project(world.gate)
+  ctx.beginPath();ctx.arc(gate.x,gate.y,5,0,2*Math.PI);ctx.strokeStyle='#61efb5';ctx.stroke()
   const ship=project(playerPos);
   const route=path||[];
   const nearby=world.rooms.reduce((best,room)=>{
@@ -141,7 +146,15 @@ export function drawMap(canvas, world, playerPos, forward, targetRoom, path=[], 
       ctx.fillStyle=GOLD; ctx.fill();
     }
   }
-  const goal=rooms[targetRoom]?.center;
+  for(const item of items){
+    if(item.kind!=='pod'||item.gone)continue
+    const pt=project(item.p)
+    glow(pt,22,'#70ffca')
+    ctx.fillStyle='#71ffd3'
+    ctx.fillRect(pt.x-6,pt.y-2,12,4);ctx.fillRect(pt.x-2,pt.y-6,4,12)
+  }
+  const goal=objective?project(objective):targetRoom===0?gate:rooms[targetRoom]?.center;
+  if(targetRoom===0)line([rooms[0].center,goal],GOLD,1.5)
   if(goal) {
     glow(goal,35,GOLD);
     ctx.save(); ctx.translate(goal.x,goal.y); ctx.rotate(Math.PI/4);

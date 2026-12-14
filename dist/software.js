@@ -11,7 +11,7 @@ function texture(t){
  let img=t.image,w=img.width,h=img.height
  const c=document.createElement('canvas');c.width=w;c.height=h
  const ctx=c.getContext('2d',{willReadFrequently:true})
- ctx.drawImage(img,0,0);const maps=[]
+ ctx.drawImage(img,0,0);ctx.globalCompositeOperation='copy';const maps=[]
  while(w>0&&h>0){
   maps.push({w,h,buf:ctx.getImageData(0,0,w,h).data})
   w>>=1;h>>=1;if(w&&h)ctx.drawImage(c,0,0,w*2,h*2,0,0,w,h)
@@ -83,6 +83,7 @@ export class Raster{
   }else this.geom(o,o.matrixWorld,o.material.color)
  }
  geom(o,transform,tint){
+  this.noFog=o.material.fog===false;this.opacity=o.material.opacity
   const geo=o.geometry,at=geo.attributes,index=geo.index?.array
   if(!at.position)return
   const p=at.position.array,uv=at.uv?.array,c=at.color?.array,lit=!o.material.isMeshBasicMaterial,n=lit&&at.normal?.array
@@ -93,7 +94,7 @@ export class Raster{
    const t=vs[i]??=new Float32Array(9)
    const x=p[j],y=p[j+1],z=p[j+2]
    const X=t[0]=u[0]*x+u[4]*y+u[8]*z+u[12],Y=t[1]=u[1]*x+u[5]*y+u[9]*z+u[13],Z=t[2]=-(u[2]*x+u[6]*y+u[10]*z+u[14])
-   t[8]=(Z<cut?1:0)|(X>hw*Z?2:0)|(X< -hw*Z?4:0)|(Y>hh*Z?8:0)|(Y< -hh*Z?16:0)|(Z>65?32:0)
+   t[8]=(Z<cut?1:0)|(X>hw*Z?2:0)|(X< -hw*Z?4:0)|(Y>hh*Z?8:0)|(Y< -hh*Z?16:0)|(Z>260?32:0)
    let brightness=1
    if(n){
     normal.fromArray(n,j).transformDirection(transform)
@@ -131,7 +132,7 @@ export class Raster{
   if(Math.abs(det)<.025)return
   const ax=(yb-yc)/det,ay=(xc-xb)/det,bx=(yc-ya)/det,by=(xa-xc)/det
   const aU=a[6]*za,bU=b[6]*zb,cU=c[6]*zc,aV=a[7]*za,bV=b[7]*zb,cV=c[7]*zc
-  const fog=Math.min(.97,1-Math.exp(-this.fogk*((a[2]+b[2]+c[2])/3)**2))
+  const fog=this.noFog?0:Math.min(.97,1-Math.exp(-this.fogk*((a[2]+b[2]+c[2])/3)**2))
   const fr=this.fogr*fog,fg=this.fogg*fog,fb=this.fogb*fog
   let tw=0,th=0,buf=null
   if(tex){
@@ -152,7 +153,7 @@ export class Raster{
      const tx=(aU*u+bU*v+cU*w)/z,ty=(aV*u+bV*v+cV*w)/z
      const px=Math.floor((tx-Math.floor(tx))*tw),py=th-1-Math.floor((ty-Math.floor(ty))*th)
      const j=(py*tw+px)*4
-     if(add){const alpha=buf[j+3]/255;R*=alpha;G*=alpha;B*=alpha}
+     if(add){const alpha=buf[j+3]/255*this.opacity;R*=alpha;G*=alpha;B*=alpha}
      R*=buf[j];G*=buf[j+1];B*=buf[j+2]
     }
     const j=idx*4

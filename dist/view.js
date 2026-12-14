@@ -1,9 +1,10 @@
 import * as T from './lib/three.webgpu.min.js'
+import {loadImages} from './basin.js'
 import {visibleSectors} from './visibility.js'
 import {nearRoom} from './mine.js'
 import {buildMine,radialTexture} from './environment.js'
 import {makeCockpit} from './cockpit.js'
-import {makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
+import {guardian,makeCore,makeDrone,makeGate,makePickup,animateModel} from './models.js'
 const V=T.Vector3,tmp=new V(),aux=new V(),q=new T.Quaternion(),axis=new V(0,1,0)
 const clip=(v,a,b)=>Math.max(a,Math.min(b,v))
 export async function initGraphics(){
@@ -17,7 +18,7 @@ export async function initGraphics(){
  }
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15
  document.getElementById('space').replaceChildren(canvas)
- return new View(renderer,mobile)
+ const view=new View(renderer,mobile);view.images=await loadImages();return view
 }
 class View{
  constructor(renderer,mobile){
@@ -25,7 +26,7 @@ class View{
   const scene=this.scene=new T.Scene()
   scene.background=new T.Color(0x08111f)
   scene.fog=new T.FogExp2(0x12243a,.026)
-  const camera=this.camera=new T.PerspectiveCamera(76,1,.035,100);scene.add(camera)
+  const camera=this.camera=new T.PerspectiveCamera(76,1,.035,260);scene.add(camera)
   this.cockpit=makeCockpit(camera)
   const key=new T.DirectionalLight(0xfff2db,2.1)
   key.position.set(1,2,1)
@@ -34,6 +35,9 @@ class View{
   this.flare=new T.PointLight(0xff591c,0,15,1.4)
   this.coreLight=new T.PointLight(0xff5721,0,15,1.7)
   scene.add(key,fill,this.flash,this.flare,this.coreLight)
+  this.sun=new T.DirectionalLight(0xffa467,2.8);this.sun.position.set(.72,.31,-.6)
+  this.headlamp=new T.SpotLight(0xb4e8ff,120,32,.61,.83,1.42)
+  scene.add(this.sun,this.headlamp,this.headlamp.target)
   this.fx=[];this.flareTime=0;this.scale=1;this.lastResize=0
   this.geos={
    beam:new T.CylinderGeometry(1,1,1,6),
@@ -57,13 +61,13 @@ class View{
  load(s){
   if(this.mine){this.mine.dispose();this.scene.remove(this.mine.group)}
   this.dynamic.clear();this.fx.length=0;this.flareTime=0
-  this.mine=buildMine(s.world);this.scene.add(this.mine.group)
+  this.mine=buildMine(s.world,this.images,this.pack);this.scene.add(this.mine.group)
   this.core=makeCore();this.core.position.copy(s.core.p)
   this.gate=makeGate();this.gate.position.copy(s.world.gate)
   this.dynamic.add(this.core,this.gate)
   this.coreLight.position.copy(this.core.position)
   this.models=new Map()
-  this.scene.fog.color.set([0x142a40,0x2e1d1d,0x211831][s.world.n])
+  this.scene.fog.color.set([0x142a40,0x2e1d1d,0x211831,0x142e3c][s.world.n])
   this.scene.fog.density=.024
   this.resize(s.settings)
  }
@@ -119,42 +123,82 @@ class View{
  draw(s,dt){
   const {camera,scene}=this
   camera.position.copy(s.pos);camera.quaternion.copy(s.q)
+  if(s.escape&&s.settings.shake){
+   const rumble=(1+Math.cos(s.time*2.5))*.0024*(1+Math.max(0,1-s.remaining/30))
+   camera.rotateX(rumble*Math.sin(s.time*40));camera.rotateZ(rumble*Math.cos(s.time*39))
+  }
   if(s.settings.shake&&s.shake>0){camera.rotateZ(s.shake*Math.sin(s.time*72)*.03);camera.rotateX(s.shake*Math.cos(s.time*94)*.02)}
+  const zoom=s.boosting?.929:1
+  if(Math.abs(camera.zoom-zoom)>.0001){
+   camera.zoom+=(zoom-camera.zoom)*(1-Math.exp(-dt*6))
+   camera.updateProjectionMatrix()
+  }
   this.cockpit.group.visible=s.settings.cockpit
   this.cockpit.update(s.time,dt,s.thrust,s.bank,s.flash)
   camera.updateMatrixWorld()
   const visible=visibleSectors(s.world,s.pos,camera)
-  this.mine.update(s.pos,s.time,visible)
+  const surface=clip((s.pos.z+20)/15,0,1)
+  this.sun.intensity=2.8*surface
+  this.headlamp.position.copy(s.pos)
+  this.headlamp.target.position.copy(s.pos).add(s.forward)
+  this.headlamp.intensity=s.settings.lamp===false?0:120*(1-.88*surface)
+  this.mine.update(s.pos,s.time,visible,s.escape)
   this.haloCount=this.bolts.count=this.cores.count=this.sparks.count=0
   this.core.visible=!s.escape&&visible.rooms.has(s.world.core.id)&&s.pos.distanceToSquared(s.core.p)<3600
   if(this.core.visible)animateModel(this.core,s.time)
   this.gate.visible=s.escape&&visible.rooms.has(0)&&s.pos.distanceToSquared(this.gate.position)<3200
   if(this.gate.visible)animateModel(this.gate,s.time)
   this.coreLight.intensity=this.core.visible?75+24*Math.sin(s.time*4):0
-  scene.fog.color.set(s.escape?0x511b16:[0x142a40,0x2e1d1d,0x211831][s.world.n])
+  scene.fog.color.set(s.escape?0x511b16:[0x142a40,0x2e1d1d,0x211831,0x142e3c][s.world.n])
   scene.fog.density=s.escape?.027+.005*Math.sin(s.time*5):.024
+  scene.fog.density+=(.0105-scene.fog.density)*surface
+  scene.fog.color.lerp(this.color.set(0x644653),surface)
   for(const list of [s.drones,s.items])for(const d of list){
    let model=this.models.get(d)
    const show=!d.gone&&(d.hp===undefined||d.hp>0)&&visible.rooms.has(d.zone??nearRoom(s.world,d.p))&&d.p.distanceToSquared(s.pos)<53*53
    if(!show){if(model)model.visible=false;continue}
    if(!model){
-    model=d.kind?makePickup(d.kind):makeDrone(d.type)
+    model=d.boss?guardian():d.kind?makePickup(d.kind):makeDrone(d.type)
     this.models.set(d,model);this.dynamic.add(model)
    }
    model.visible=true;model.position.copy(d.p)
    if(!d.kind){
     model.lookAt(s.pos)
+    if(d.boss)this.halo(d.p,8,0xff370c,.42)
+    if(d.cool<.32&&d.p.distanceToSquared(s.pos)<1100)this.halo(tmp.copy(d.p).lerp(s.pos,.09),2.4,0xff431b,1-d.cool*2)
     if(d.flash>0)this.halo(tmp.copy(d.p).lerp(s.pos,.1),3.6,0xff9d66,d.flash*.8)
    }else model.position.y+=.12*Math.sin(s.time*2.6+d.p.x)
    animateModel(model,s.time+(d.seed||0))
   }
+  if(s.boosting){
+   for(let i=0;i<18;i++){
+    const dot=this.dust[i]
+    end.copy(dot).addScaledVector(s.forward,-1.6)
+    this.line(dot,end,.011,0x8deaff,.61)
+   }
+  }
   this.flash.position.copy(s.pos).addScaledVector(s.forward,.84)
-  this.flash.intensity=s.flash*10
+  this.flash.color.set(s.weapon?0xb36cff:0x56eaff)
+  this.flash.intensity=s.flash*(s.weapon?24:10)
   this.flareTime=Math.max(0,this.flareTime-dt*2.1)
   this.flare.intensity=150*this.flareTime
   if(this.flareTime>.01)this.halo(this.flare.position,10*this.flareTime,0xff9141,1)
   const start=new V(),end=new V(),t=Math.tan(camera.fov*Math.PI/360)
   for(const l of s.beams){
+   if(l.arc){
+    const power=l.life/.17
+    const source=l.from||new V(.36*t*camera.aspect,-.5*t,-1).multiplyScalar(.37).applyQuaternion(s.q).add(s.pos)
+    start.copy(source)
+    for(let i=1;i<=9;i++){
+     end.lerpVectors(source,l.p,i/9)
+     if(i<9)end.addScaledVector(s.up,Math.sin(i*39+s.time*80)*.19).addScaledVector(s.side,Math.cos(i*71-s.time*66)*.14)
+     this.line(start,end,.031,0xf3e7ff,power*2.6)
+     this.line(start,end,.11,0x9b40ff,power*.74)
+     start.copy(end)
+    }
+    this.halo(l.p,4,0xba89ff,power)
+    continue
+   }
    for(const side of [-1,1]){
     start.set(t*camera.aspect*.53*side,-.6*t,-1).multiplyScalar(.37).applyQuaternion(s.q).add(s.pos)
     const dist=start.distanceTo(l.p)

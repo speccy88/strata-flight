@@ -1,3 +1,4 @@
+import {clear} from './mine.js'
 import * as T from './lib/three.webgpu.min.js'
 
 const cyan='#66efff', ice='#ecf7ff', gray='#b5c9da', gold='#ffca66'
@@ -79,8 +80,10 @@ function gauges(g,s,w,h,compact,portrait) {
     g.fillRect(x+76,y+7,1,26); g.fillRect(x+140,y+7,1,26)
     missileIcon(g,x+93,y+19,8,orange)
     text(g,rounds,x+130,y+21,heading(22),ammo,'right')
-    text(g,'LASER',x+150,y+20,heading(12),gray)
-    text(g,s.tier,x+197,y+21,heading(22),cyan,'right')
+    text(g,s.weapon?'ARC':'LASER',x+150,y+20,heading(12),s.weapon?'#d9aaff':gray)
+    text(g,s.tier,x+197,y+21,heading(22),s.weapon?'#e9baff':cyan,'right')
+    meter(g,x+148,y+31,51,3,s.charge,'#cd92ff')
+    meter(g,x+8,y+35,60,3,s.drive,gold)
     return
   }
   const x=26,y=h-88
@@ -95,8 +98,13 @@ function gauges(g,s,w,h,compact,portrait) {
   text(g,'MISSILES',rx+46,y+20,heading(14),gray)
   text(g,rounds,rx+46,y+44,heading(28),ammo)
   g.fillStyle='#91c9e345';g.fillRect(rx+118,y+12,1,40)
-  text(g,'LASER',rx+138,y+20,heading(14),gray)
-  text(g,'LV '+s.tier,rx+138,y+44,heading(25),cyan)
+  text(g,s.weapon?'ARC':'LASER',rx+138,y+20,heading(14),gray)
+  text(g,'LV '+s.tier,rx+138,y+42,heading(24),s.weapon?'#dfbbff':cyan)
+  meter(g,rx+138,y+54,71,4,s.charge,'#cd92ff')
+  const mx=w/2
+  plate(g,mx-83,h-55,166,32,5)
+  text(g,'BOOST',mx-74,h-39,heading(14),s.recovering?danger:gold)
+  meter(g,mx-23,h-42,92,6,s.drive,s.recovering?danger:gold)
 }
 
 function top(g,s,w,h,touch,compact,portrait,stats,fps) {
@@ -229,7 +237,13 @@ function sight(g,s,camera,w,h,compact) {
       }
     }
   }
-  const hit=s.hit||0, tint=s.aimLocked?danger:cyan
+  const hit=s.hit||0, tint=s.aimLocked?danger:s.weapon?'#d699fc':cyan
+  if(s.hurt>.02){
+   const v=s.lastHurt
+   const arc=Math.atan2(-v.dot(s.up),v.dot(s.side))
+   g.save();g.globalAlpha=s.hurt;g.strokeStyle=danger;g.lineWidth=4
+   g.beginPath();g.arc(x,y,compact?42:62,arc-.49,arc+.49);g.stroke();g.restore()
+  }
   const r=(compact?12:16)+(s.flash||0)*2
   g.save();g.translate(x,y)
   g.beginPath()
@@ -274,8 +288,21 @@ export function drawHUD(canvas,sim,camera,touch,settings,fps) {
   const upper=top(g,sim,w,h,touch,compact,portrait,settings.stats,fps)
   gauges(g,sim,w,h,compact,portrait)
   const show=sim.messageTime>0 && sim.message
-  const messageY=Math.max(upper+23,h*.155)
+  const messageY=Math.max(upper+(sim.unlocked&&sim.boss?.hp>0&&sim.boss.p.distanceToSquared(sim.pos)<35**2?60:23),h*.155)
   waypoint(g,sim,camera,w,h,compact,touch,show ? messageY+16 : upper+(settings.stats?17:0))
+  for(const obj of sim.items){
+    if(obj.gone||obj.kind!=='pod'||obj.p.distanceToSquared(sim.pos)>900||!clear(sim.world,sim.pos,obj.p))continue
+    vector.copy(obj.p).applyMatrix4(camera.matrixWorldInverse)
+    if(vector.z>-.5)continue
+    vector.applyMatrix4(camera.projectionMatrix)
+    if(Math.abs(vector.x)>.82||Math.abs(vector.y)>.68)continue
+    text(g,'CREW POD',w*.5*(1+vector.x),h*.5*(1-vector.y)-27,heading(15),'#69ffca','center',110,true)
+  }
+  if(sim.boss?.hp>0&&sim.boss.p.distanceToSquared(sim.pos)<35**2&&sim.unlocked){
+   const width=Math.min(240,w*.38),y=upper+20
+   text(g,'GUARDIAN',w/2,y,heading(16),ice,'center',width,true)
+   meter(g,w/2-width/2,y+12,width,5,sim.boss.hp/sim.boss.max*100,danger)
+  }
   sight(g,sim,camera,w,h,compact)
   if (show) {
     const font=heading(compact?16:19)

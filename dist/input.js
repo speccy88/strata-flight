@@ -17,6 +17,9 @@ export class Controls{
    if(k==='Tab'||k==='KeyM'||k==='Escape'||k==='KeyP'){
     e.preventDefault();if(!e.repeat)action(k==='KeyM'||k==='Tab'?'map':'pause');return
    }
+   if(k==='KeyV'||k==='Digit1'||k==='Digit2'||k==='KeyL'){
+    e.preventDefault();if(!e.repeat)action(({KeyV:'swap',Digit1:'twin',Digit2:'arc',KeyL:'lamp'})[k]);return
+   }
    if(k.startsWith('Arrow')||k==='Space'||k==='ControlLeft')e.preventDefault()
    this.keys[k]=true
   })
@@ -61,6 +64,7 @@ export class Controls{
    if(this.holds.has(id)){this.holds.get(id).classList.remove('held');this.holds.delete(id)}
    for(const k in this.pt)if(this.pt[k]?.id===id){this.pt[k].el.style.transform='';delete this.pt[k]}
   }
+  this.area.addEventListener('lostpointercapture',up)
   window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)
   document.addEventListener('pointerlockchange',()=>{
    if(!document.pointerLockElement&&this.locked&&active())action('pause')
@@ -89,7 +93,7 @@ export class Controls{
   const pad=connectedPad()
   if(!pad)return null
   const b=pad.buttons.map(b=>b.pressed)
-  for(const [key,act] of [[9,'pause'],[8,'map']])if(this.active()&&b[key]&&!this.prev[key])this.action(act)
+  for(const [key,act] of [[9,'pause'],[8,'map'],[3,'swap'],[2,'lamp']])if(this.active()&&b[key]&&!this.prev[key])this.action(act)
   this.prev=b;return {b,a:pad.axes.map(dead)}
  }
  read(dt){

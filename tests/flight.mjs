@@ -86,8 +86,8 @@ function controls(){
   assert(Math.abs(f.side.z)>.02)
   const f2=new Flight(0,{difficulty:'normal'})
   for(let j=0;j<5*60;j++)f2.tick(1/60,{...ctrl,x:1})
-  assert(f2.pos.x<8.181)
-  for(const n of [0,1,2]){
+  assert(f2.pos.x>37&&f2.pos.x<37.181)
+  for(const n of [0,1,2,3]){
     const w=makeWorld(n),e=w.edges.find(e=>e.locked)
     assert(e)
     assert(!inside(w,e.mid,.82))
@@ -104,7 +104,7 @@ function controls(){
 }
 controls()
 const runs=[]
-for(const n of [0,1,2]){
+for(const n of [0,1,2,3]){
   if(args.includes('--matrix')) {
     for(const fps of [30,60,120])
       for(const difficulty of ['casual','normal','hard'])
@@ -148,4 +148,4 @@ if(args.includes('--locked')){
   assert(checks.every(c=>!c.crossed&&!c.key&&!c.door&&!c.escape&&c.coreHP===220),'Closed door must stop missile and protect reactor.')
 }
 assert(!runs.some(r=>r.result==='stalled'))
-for(const n of [1,2,3]) assert(runs.some(r=>r.sec===n&&r.result==='win'))
+for(const n of [1,2,3,4]) assert(runs.some(r=>r.sec===n&&r.result==='win'))

@@ -1,4 +1,5 @@
 import {Matrix4} from './lib/three.webgpu.min.js'
+import {onSurface} from './basin.js'
 import {hall} from './mine.js'
 
 const layouts=new WeakMap(), clip=new Matrix4()
@@ -76,7 +77,7 @@ export function visibleSectors(world,pos,camera){
   }
  }
  for(const r of world.rooms){
-  if(Math.max(Math.abs(pos.x-r.p.x),Math.abs(pos.y-r.p.y),Math.abs(pos.z-r.p.z))<=r.r+overlap){
+  if(!r.id&&onSurface(world,pos)||Math.max(Math.abs(pos.x-r.p.x),Math.abs(pos.y-r.p.y),Math.abs(pos.z-r.p.z))<=r.r+overlap){
    visit(r.id,screen,0)
   }
  }

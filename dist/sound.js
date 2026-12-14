@@ -9,7 +9,7 @@ const oscillator = () => {
 
 // Durations and levels are independent of the hardware sample rate.
 const effects = {
-  laser: [.35, .44], missile: [.98, .59], hit: [.24, .35],
+  arc:[.62,.56], laser: [.35, .44], missile: [.98, .59], hit: [.24, .35],
   explosion: [1.38, .70], heavy: [2.68, .84], hurt: [.64, .52],
   pickup: [.89, .35], key: [1.52, .4], door: [1.02, .51],
   alarm: [.58, .33], ui: [.12, .19], start: [1.35, .48],
@@ -53,6 +53,9 @@ function sample(name) {
           + 1.22*c(114+310*exp(-76*t))*exp(-27*t)
         break
       }
+      case 'arc':
+        s=(a(93+464*exp(-8*t),2.1*b(183+1931*exp(-26*t)))+.72*hi+.86*c(62+242*exp(-21*t)))*exp(-7.8*t)
+        break
       case 'missile':
         s = a(69+290*exp(-43*t))*1.25*exp(-8*t)
           + (mid*1.73+lp*3.7+n*.34*exp(-11*t))*exp(-4.5*t)
@@ -259,6 +262,7 @@ export class Sound {
   }
 
   _sample(name) {
+    if(this.pack?.[name])return this.pack[name]
     if (!this.bank.has(name)) {
       const pcm = this.pending.get(name) || sample(name)
       this.pending.delete(name)

@@ -9,12 +9,13 @@ import {initGraphics} from './view.js'
 
 const $=s=>document.getElementById(s),panel=$('panel'),nav=$('mainNav'),sound=new Sound()
 const fmt=n=>String(n).padStart(2,'0')
-let prefs={difficulty:'normal',quality:'auto',music:45,effects:80,muted:false,sensitivity:100,invert:false,auto:true,assist:true,cockpit:true,stats:false,shake:true}
-let progress={unlocked:0,best:[0,0,0]}
+let prefs={lamp:true,difficulty:'normal',quality:'auto',music:45,effects:80,muted:false,sensitivity:100,invert:false,auto:true,assist:true,cockpit:true,stats:false,shake:true}
+let progress={unlocked:0,best:[0,0,0,0]}
 try{
  const data=JSON.parse(localStorage.getItem('strata-profile-v1'))
  if(data?.prefs)Object.assign(prefs,data.prefs)
  if(data?.progress)progress=data.progress
+ if(progress.best[2])progress.unlocked=Math.max(3,progress.unlocked)
 }catch{}
 function save(){try{localStorage.setItem('strata-profile-v1',JSON.stringify({prefs,progress}))}catch{}}
 let mode='home',sim,view,graphics,index=0,last=0,fps=0,sec=0,frames=0,scoreCarry=0
@@ -86,17 +87,45 @@ function listing(){
   return '<button class="mission" data-action="start'+i+'" '+(locked?'disabled':'')+'><strong>'+fmt(i+1)+'</strong><span>'+m.name+'<small>'+(locked?'Complete mission '+fmt(i)+' to unlock':score?'Best score '+score.toLocaleString():m.type)+'</small></span>'+icon(locked?'lock':score?'check':'play')+'</button>'
  }).join('')+btn('back','Back')
 }
+let imported=null
+function resources(){
+ state('resources')
+ panel.innerHTML=top('Local assets','Settings','settings')+
+ '<p>Choose your own d3.hog or MN3 files. Strata matches compatible OGF textures and WAV effects to its own missions. Files stay on this device for this session.</p>'+
+ '<input hidden id="assetFiles" type="file" multiple><button class="primary" id="loadAssets">Choose files</button><p id="report" role="status"></p><div id="inventory"></div>'+
+ (imported?btn('resetPack','Restore Strata assets'):'')+btn('settings','Done')
+ const picker=$('assetFiles'),label=$('report'),choose=$('loadAssets')
+ if(imported){
+  for(const [key,file] of imported.accepted){
+   const row=document.createElement('div');row.className='row'
+   const value=document.createElement('b');value.textContent=file
+   row.append(key,value);$('inventory').append(row)
+  }
+ }
+ choose.onclick=()=>{sound.unlock();picker.click()}
+ picker.onchange=async()=>{
+  if(!picker.files.length)return
+  label.textContent='Reading local files…';choose.disabled=true
+  try{
+   const {importPack}=await import('./resources.js')
+   const pack=await importPack([...picker.files],sound.ctx)
+   if(!picker.isConnected)return
+   imported=pack;sound.pack=pack.sounds;resources()
+   $('report').textContent=pack.accepted.length+' matches applied.'
+  }catch(error){label.textContent=error.message;choose.disabled=false;picker.value=''}
+ }
+}
 function settings(){
  state('settings')
  const field=(key,label,choices=null,min=0,max=100)=>{
   const val=prefs[key],ctl=choices?'<select '+(sim&&key==='difficulty'?'disabled':'')+' data-key="'+key+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(v===val?'selected':'')+'>'+l+'</option>').join('')+'</select>':typeof val==='boolean'?'<input type="checkbox" data-key="'+key+'" '+(val?'checked':'')+'>':'<input type="range" data-key="'+key+'" min="'+min+'" max="'+max+'" value="'+val+'">'
   return '<label class="row">'+label+ctl+'</label>'
  }
- panel.innerHTML=top('Settings')+'<div>'+
+ panel.innerHTML=top('Settings')+(!sim?btn('assets',imported?'Local assets · '+imported.accepted.length:'Local assets'):'')+'<div>'+
  field('difficulty','Difficulty',{casual:'Casual',normal:'Normal',hard:'Expert'})+
  field('quality','Resolution',{auto:'Adaptive',high:'High',low:'Performance'})+
  field('sensitivity','Look sensitivity',null,35,185)+field('effects','Sound effects')+field('music','Music')+
- field('auto','Touch autofire')+field('assist','Touch and gamepad aim assist')+field('invert','Invert vertical look')+field('cockpit','Show cockpit')+field('shake','Camera shake')+field('stats','Show frame rate')+'</div>'+
+ field('auto','Touch autofire')+field('assist','Touch and gamepad aim assist')+field('invert','Invert vertical look')+field('cockpit','Show cockpit')+field('lamp','Headlight')+field('shake','Camera shake')+field('stats','Show frame rate')+'</div>'+
  (view?'<div class="row">Renderer <span>'+view.api+'</span></div>':'')+btn('back','Done',true)
 }
 panel.addEventListener('input',e=>{
@@ -110,18 +139,19 @@ panel.addEventListener('input',e=>{
 function help(tab=controls.touch?'Touch':'Desktop'){
  state('controls')
  const table={
-  Desktop:[['Move forward / back','W','S'],['Strafe left / right','A','D'],['Rise / descend','R','F'],['Roll left / right','Q','E'],['Look around','Mouse','Arrows'],['Boost','Shift'],['Laser','LMB','Z'],['Missile','RMB','X'],['Map / pause','M','Esc']],
-  Touch:[['Move and strafe','Left stick'],['Look around','Right stick'],['Rise and descend','up','down'],['Roll','ccw','cw'],['Boost','boost'],['Laser / missile','target','rocket'],['Map / pause','map','pause']],
-  Gamepad:[['Move and strafe','Left stick'],['Look around','Right stick'],['Rise and descend','A','B'],['Roll left and right','LB','RB'],['Laser / missile','RT','LT'],['Boost','L3'],['Map / pause','View','Menu']]
+  Desktop:[['Move forward / back','W','S'],['Strafe left / right','A','D'],['Rise / descend','R','F'],['Roll left / right','Q','E'],['Look around','Mouse','Arrows'],['Boost','Shift'],['Primary fire','LMB','Z'],['Select laser / arc','1','2'],['Switch primary','V'],['Headlight','L'],['Missile','RMB','X'],['Map / pause','M','Esc']],
+  Touch:[['Move and strafe','Left stick'],['Look around','Right stick'],['Rise and descend','up','down'],['Roll','ccw','cw'],['Boost','boost'],['Primary / missile','target','rocket'],['Switch primary','Swap'],['Map / pause','map','pause']],
+  Gamepad:[['Move and strafe','Left stick'],['Look around','Right stick'],['Rise and descend','A','B'],['Roll left and right','LB','RB'],['Primary / missile','RT','LT'],['Switch primary','Y'],['Headlight','X'],['Boost','L3'],['Map / pause','View','Menu']]
  }
- panel.innerHTML=top('Controls')+'<p>Follow the gold marker to the access key. Destroy the reactor, then fly through the green ring in the hangar.</p><div class="tabs">'+
+ panel.innerHTML=top('Controls')+'<p>Follow gold markers to keys and relays. Fly into them to unlock the reactor. After destroying it, fly through the green ring on the surface.</p><div class="tabs">'+
  Object.keys(table).map(s=>'<button class="'+(s===tab?'active':'')+'" data-action="help'+s+'">'+s+'</button>').join('')+'</div><div>'+
  table[tab].map(([label,...keys])=>'<div class="row">'+label+'<span>'+keys.map(k=>/^[a-z]+$/.test(k)?icon(k):'<kbd>'+k+'</kbd>').join('')+'</span></div>').join('')+'</div>'+
+ '<p>Arc bursts jump to nearby drones. They use charge and switch back to lasers when depleted. Fly into green crew pods for shields and bonus points.</p>'+
  (tab==='Touch'?'<p>Autofire engages nearby targets in your sights. You can disable it in Settings.</p>':tab==='Desktop'?'<p>If mouse capture is unavailable, hold and drag to look around.</p>':'')+btn('back','Back')
 }
 function pause(){
  state('pause')
- panel.innerHTML=top('Paused',fmt(sim.world.n+1)+' / '+sim.world.spec.name,'resume')+'<p>'+sim.objective+'</p>'+btn('resume','Resume',true,'play')+btn('map','Mine map')+btn('controls','Controls')+btn('settings','Settings')+btn('restart','Restart mission')+btn('quit','Main menu')
+ panel.innerHTML=top('Paused',fmt(sim.world.n+1)+' / '+sim.world.spec.name,'resume')+'<p>'+sim.world.spec.brief+'</p><div class="row">'+sim.objective+'<b>Crew '+sim.rescued+' / '+sim.world.spec.rescue.length+'</b></div>'+btn('resume','Resume',true,'play')+btn('map','Mine map')+btn('switchPause','Primary · '+(sim.weapon?'Arc burst':'Twin laser'))+btn('controls','Controls')+btn('settings','Settings')+btn('restart','Restart mission')+btn('quit','Main menu')
 }
 function resume(){
  state('play');last=performance.now();controls.lock()
@@ -129,12 +159,12 @@ function resume(){
 let yaw=-.48,pitch=.5,zoom=1,fromPause=false
 function redraw(){
  if(mode!=='map')return
- drawMap($('map'),sim.world,sim.pos,sim.forward,sim.destination,sim.path,yaw,pitch,zoom)
+ drawMap($('map'),sim.world,sim.pos,sim.forward,sim.destination,sim.path,yaw,pitch,zoom,sim.items,sim.goal)
 }
 function map(){
- fromPause=mode==='pause'
+ if(mode!=='map')fromPause=mode==='pause'
  state('map');panel.classList.add('mapPanel')
- panel.innerHTML=top('Mine map',sim.world.spec.name)+'<canvas id="map"></canvas><div class="mapbar"><span>Drag to rotate</span><button aria-label="Zoom out" class="tiny" data-action="minus">−</button><button aria-label="Zoom in" class="tiny" data-action="plus">+</button><button aria-label="Reset map" class="tiny" data-action="reset">'+icon('ccw')+'</button></div>'
+ panel.innerHTML=top('Mine map',sim.world.spec.name)+'<p class="routeText">'+sim.objective+' · '+sim.path.map(i=>sim.world.rooms[i].name).join(' / ')+'</p>'+(!sim.escape&&sim.rescued<sim.world.spec.rescue.length?'<button class="crewRoute" data-action="rescue">'+(sim.findCrew?'Track main objective':'Locate crew pod')+'</button>':'')+'<canvas id="map"></canvas><div class="mapbar"><span>Drag to rotate</span><button aria-label="Zoom out" class="tiny" data-action="minus">−</button><button aria-label="Zoom in" class="tiny" data-action="plus">+</button><button aria-label="Reset map" class="tiny" data-action="reset">'+icon('ccw')+'</button></div>'
  let drag=null
  const m=$('map')
  m.onpointerdown=e=>{drag=e;m.setPointerCapture(e.pointerId)}
@@ -150,9 +180,9 @@ function finish(){
   progress.best[n]=Math.max(progress.best[n]||0,sim.score-sim.startScore);save()
  }
  state(sim.result);sound.play(sim.result)
- panel.innerHTML='<div class="eyebrow">'+fmt(n+1)+' / '+sim.world.spec.name+'</div><h2>'+(win?last?'Campaign complete':'Mission complete':sim.remaining<=0?'Time expired':'Ship destroyed')+'</h2><br><div class="row">Drones destroyed <b>'+sim.kills+' / '+sim.drones.length+'</b></div><div class="row">Flight time <b>'+Math.floor(sim.time/60)+':'+fmt(Math.floor(sim.time)%60)+'</b></div><div class="row">Score <b>'+sim.score.toLocaleString()+'</b></div>'+btn(win&&!last?'next':'retry',win?(last?'Replay mission':'Next mission'):'Retry mission',true,'play')+btn('home','Main menu')
+ panel.innerHTML='<div class="eyebrow">'+fmt(n+1)+' / '+sim.world.spec.name+'</div><h2>'+(win?last?'Campaign complete':'Mission complete':sim.remaining<=0?'Time expired':'Ship destroyed')+'</h2><br><div class="row">Drones destroyed <b>'+sim.kills+' / '+sim.drones.length+'</b></div><div class="row">Crews rescued <b>'+sim.rescued+' / '+sim.world.spec.rescue.length+'</b></div><div class="row">Flight time <b>'+Math.floor(sim.time/60)+':'+fmt(Math.floor(sim.time)%60)+'</b></div><div class="row">Score <b>'+sim.score.toLocaleString()+'</b></div>'+(!win&&sim.checkpoint?btn('checkpoint','Resume checkpoint',true,'play'):'')+btn(win&&!last?'next':'retry',win?(last?'Replay mission':'Next mission'):'Retry mission',win||!sim.checkpoint,'play')+btn('home','Main menu')
 }
-async function launch(n,score=0){
+async function launch(n,score=0,point=null){
  state('loading');$('loadtext').textContent='Loading '+missions[n].name
  scoreCarry=score
  try{
@@ -160,11 +190,13 @@ async function launch(n,score=0){
   view=await graphics
   await document.fonts.load('700 24px Rajdhani')
   sim=new Flight(n,prefs,score)
-  view.load(sim);view.draw(sim,0)
+  if(point)sim.restore(point)
+  view.pack=imported?.textures;view.load(sim);view.draw(sim,0)
   view.renderer.onDeviceLost=()=>fail('Graphics device disconnected. Reload to restart the game.')
   yaw=-.48;pitch=.5;zoom=1
   sound.play('start')
-  if(n===0)sim.notify(controls.touch?'Left stick to fly · Right stick to aim':'WASD to fly · Mouse to aim · M for map',4.2)
+  if(!point&&n===0)sim.notify(controls.touch?'Left stick to fly · Right stick to aim':'WASD to fly · Mouse to aim · M for map',4.2)
+  if(n&&!point)sim.notify(missions[n].name+' · '+sim.objective,3)
   sec=frames=0;resume()
  }catch(e){console.error(e);graphics=null;fail(e?.message||'Graphics initialization failed.')}
 }
@@ -185,11 +217,20 @@ function action(k){
     else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
     else document.documentElement.webkitRequestFullscreen?.()
    }catch{}break
+  case 'switchPause':sim.swap();pause();break
+  case 'swap':case 'twin':case 'arc':
+   if(mode==='play'&&(k==='swap'||sim.weapon!==Number(k==='arc')))sim.swap()
+   break
+  case 'lamp':prefs.lamp=!prefs.lamp;sim.notify(prefs.lamp?'Headlight on':'Headlight off',1);save();break
+  case 'checkpoint':launch(sim.world.n,scoreCarry,sim.checkpoint);break
   case 'new':launch(0);break
   case 'reload':location.reload();break
+  case 'assets':resources();break
+  case 'resetPack':imported=null;sound.pack=null;resources();break
   case 'settings':settings();break
   case 'controls':help();break
   case 'missions':listing();break
+  case 'rescue':sim.findCrew=!sim.findCrew;sim.nav();map();break
   case 'map':if(mode==='play'||mode==='pause')map();else if(mode==='map')action('back');break
   case 'minus':case 'plus':zoom=Math.min(2.8,Math.max(.6,zoom*(k==='plus'?1.2:1/1.2)));redraw();break
   case 'reset':yaw=-.48;pitch=.5;zoom=1;redraw();break
@@ -199,7 +240,7 @@ function action(k){
   case 'next':launch(sim.world.n+1,sim.score);break
   case 'retry':launch(sim.world.n,scoreCarry);break
   case 'home':home();break
-  case 'back':if(mode==='pause'||mode==='map'&&!fromPause)resume();else if(sim)pause();else home();break
+  case 'back':if(mode==='resources')settings();else if(mode==='pause'||mode==='map'&&!fromPause)resume();else if(sim)pause();else home();break
  }
 }
 document.addEventListener('click',e=>{
@@ -214,7 +255,7 @@ addEventListener('keydown',e=>{
   e.preventDefault()
   if(k==='ArrowUp'||k==='ArrowDown'){select(index+(k==='ArrowDown'?1:-1));sound.play('ui',0,.25)}
   else nav.children[index].click()
- }else if(mode==='map'&&['KeyM','Tab'].includes(k)||mode==='pause'&&k==='KeyP'||k==='Escape'&&['controls','settings','map','pause','confirm','missions','error'].includes(mode)){
+ }else if(mode==='map'&&['KeyM','Tab'].includes(k)||mode==='pause'&&k==='KeyP'||k==='Escape'&&['controls','settings','map','pause','confirm','missions','resources','error'].includes(mode)){
   e.preventDefault();action('back')
  }else if(k==='Enter'&&!e.target.closest('button,input,select'))panel.querySelector('.primary')?.click()
 })
@@ -269,6 +310,10 @@ function loop(now){
   const count=Math.ceil(dt*90)
   input.lookX/=count;input.lookY/=count
   for(let i=0;i<count;i++)sim.tick(dt/count,input)
+  if($('laser').classList.contains('arc')!==!!sim.weapon){
+   $('laser').classList.toggle('arc',!!sim.weapon)
+   $('laser').setAttribute('aria-label',sim.weapon?'Fire arc burst':'Fire laser')
+  }
   if(sim.escape&&sound.scene!=='escape')sound.setScene('escape')
   sound.setEngine(sim.thrust)
   for(const e of sim.events)if(e.sound)sound.play(e.sound,e.pan,e.vol);else view.event(e)
