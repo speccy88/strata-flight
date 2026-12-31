@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#030810"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Strata</title><link rel="icon" href="mark.svg"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="game.webmanifest">
+<link rel="preload" href="hangar.webp" as="image"><link rel="stylesheet" href="style.css">
+<script src="gestures.js" defer></script>
+</head>
+<body data-state="home">
+<div id="space"></div>
+<div id="inflight" hidden>
+ <canvas id="hud"></canvas>
+ <div id="touch">
+  <div id="move" class="pad"><i></i></div><div id="aim" class="pad"><i></i></div>
+  <div id="lifts"><button data-hold="rise" aria-label="Rise" data-icon="up"></button><button data-hold="sink" aria-label="Descend" data-icon="down"></button></div>
+  <div id="rolls"><button data-hold="left" aria-label="Roll left" data-icon="ccw"></button><button data-hold="right" aria-label="Roll right" data-icon="cw"></button></div>
+  <button id="boost" data-hold="boost" aria-label="Boost" data-icon="boost"></button>
+  <button id="laser" data-hold="fire" aria-label="Fire laser" data-icon="target"></button>
+  <button id="rocket" data-hold="missile" aria-label="Launch missile" data-icon="rocket"></button>
+  <button id="swap" data-action="swap" aria-label="Switch primary">Swap</button>
+ </div>
+ <div id="flightActions"><button class="tiny" data-action="map" data-icon="map" aria-label="Mine map"></button><button class="tiny" data-action="pause" aria-label="Pause" data-icon="pause"></button></div>
+</div>
+<div id="backdrop"><div id="image"></div><div id="shade"></div><canvas id="embers"></canvas></div>
+<div id="screen">
+ <div class="tools"><button class="tiny" data-action="sound" data-icon="speaker" aria-label="Mute sound"></button><button class="tiny" data-action="fullscreen" data-icon="expand" aria-label="Enter fullscreen"></button></div>
+ <main id="home">
+  <h1><svg role="img" aria-label="Strata" viewBox="0 0 595 98" fill="currentColor">
+   <g transform="translate(16 3) skewX(-10)">
+    <path d="M17 0H95V21H27V35H81L95 49V75L78 92H0V71H68V56H14L0 42V17Z"/>
+    <path d="M102 0H195V21H162V92H135V21H102Z"/>
+    <path fill-rule="evenodd" d="M202 0H283L299 16V46L283 62 304 92H273L253 62H229V92H202ZM229 21V41H272V21Z"/>
+    <path d="M300 92L342 0H375L416 92H387L358 23 329 92Z"/>
+    <path d="M390 0H487V21H453V92H426V21H399Z"/>
+    <path d="M462 92L504 0H537L578 92H549L520 23 491 92Z"/>
+    <path fill="#ff6427" d="M342 92L358 56 374 92ZM504 92L520 56 536 92Z"/>
+   </g>
+  </svg></h1>
+  <nav id="mainNav"></nav>
+ </main>
+ <div id="keyGuide"><kbd>↑</kbd><kbd>↓</kbd>Navigate<span></span><kbd>Enter</kbd>Select</div>
+ <div id="panel" hidden></div>
+</div>
+<div id="loading" hidden><div><div class="loader"></div><h2 id="loadtext">Loading mine</h2></div></div>
+<script type="module" src="app.js"></script></body></html>
